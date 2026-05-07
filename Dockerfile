@@ -3,12 +3,10 @@ FROM golang:1.23-alpine AS builder
 
 WORKDIR /src
 
-COPY go.mod go.sum ./
-RUN go mod download
-
+COPY go.mod go.sum vendor/ ./
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -trimpath -ldflags="-s -w" -o /aap_exporter ./cmd/aap_exporter/
+    go build -mod=vendor -trimpath -ldflags="-s -w" -o /aap_exporter ./cmd/aap_exporter/
 
 # Stage 2 — minimal runtime image
 FROM gcr.io/distroless/static:nonroot
