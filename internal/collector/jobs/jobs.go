@@ -113,7 +113,7 @@ func (c *Collector) Build(logger *slog.Logger, cl client.Client) error {
 	c.logger = logger.With("collector", Name)
 	c.client = cl
 	c.jobsTotal = prometheus.NewDesc(
-		"aap_jobs_total", "All-time AAP job count by template and status.",
+		"aap_jobs", "All-time AAP job count by template and status (gauge; can decrease if AAP purges records).",
 		[]string{"organization", "job_template", "status"}, nil,
 	)
 	c.jobsRunning = prometheus.NewDesc("aap_jobs_running", "Currently running AAP jobs.", nil, nil)

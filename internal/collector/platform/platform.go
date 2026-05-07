@@ -89,15 +89,15 @@ func (c *Collector) Build(logger *slog.Logger, cl client.Client) error {
 	c.logger = logger.With("collector", Name)
 	c.client = cl
 	org := []string{"organization"}
-	c.jobTemplatesTotal = prometheus.NewDesc("aap_job_templates_total", "Job templates per organization.", org, nil)
-	c.workflowTemplatesTotal = prometheus.NewDesc("aap_workflow_job_templates_total", "Workflow job templates per organization.", org, nil)
-	c.projectsTotal = prometheus.NewDesc("aap_projects_total", "Projects per organization.", org, nil)
-	c.inventoriesTotal = prometheus.NewDesc("aap_inventories_total", "Inventories per organization.", org, nil)
-	c.hostsTotal = prometheus.NewDesc("aap_hosts_total", "Hosts per organization.", org, nil)
-	c.schedulesTotal = prometheus.NewDesc("aap_schedules_total", "Schedules per organization.", org, nil)
+	c.jobTemplatesTotal = prometheus.NewDesc("aap_job_templates", "Job templates per organization.", org, nil)
+	c.workflowTemplatesTotal = prometheus.NewDesc("aap_workflow_job_templates", "Workflow job templates per organization.", org, nil)
+	c.projectsTotal = prometheus.NewDesc("aap_projects", "Projects per organization.", org, nil)
+	c.inventoriesTotal = prometheus.NewDesc("aap_inventories", "Inventories per organization.", org, nil)
+	c.hostsTotal = prometheus.NewDesc("aap_hosts", "Hosts per organization.", org, nil)
+	c.schedulesTotal = prometheus.NewDesc("aap_schedules", "Schedules per organization.", org, nil)
 	c.info = prometheus.NewDesc("aap_info", "AAP platform info (always 1).", []string{"version", "license_type"}, nil)
 	c.licenseExpiry = prometheus.NewDesc("aap_license_expiry_seconds", "Seconds until license expiry.", nil, nil)
-	c.licenseInstancesTotal = prometheus.NewDesc("aap_license_instances_total", "Total allowed managed hosts.", nil, nil)
+	c.licenseInstancesTotal = prometheus.NewDesc("aap_license_instances_limit", "Maximum managed hosts allowed by license.", nil, nil)
 	c.licenseInstancesFree = prometheus.NewDesc("aap_license_instances_free", "Free managed host slots remaining.", nil, nil)
 	c.licenseInstancesCurrent = prometheus.NewDesc("aap_license_instances_current", "Currently managed hosts.", nil, nil)
 	return nil

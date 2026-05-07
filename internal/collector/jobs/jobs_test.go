@@ -68,21 +68,21 @@ func TestJobsCollector_Counts(t *testing.T) {
 	require.NoError(t, c.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), mc))
 
 	expected := `
+# HELP aap_jobs All-time AAP job count by template and status (gauge; can decrease if AAP purges records).
+# TYPE aap_jobs gauge
+aap_jobs{job_template="deploy",organization="Ops",status="canceled"} 1
+aap_jobs{job_template="deploy",organization="Ops",status="error"} 0
+aap_jobs{job_template="deploy",organization="Ops",status="failed"} 3
+aap_jobs{job_template="deploy",organization="Ops",status="successful"} 50
 # HELP aap_jobs_pending Currently pending AAP jobs.
 # TYPE aap_jobs_pending gauge
 aap_jobs_pending 1
 # HELP aap_jobs_running Currently running AAP jobs.
 # TYPE aap_jobs_running gauge
 aap_jobs_running 2
-# HELP aap_jobs_total All-time AAP job count by template and status.
-# TYPE aap_jobs_total gauge
-aap_jobs_total{job_template="deploy",organization="Ops",status="canceled"} 1
-aap_jobs_total{job_template="deploy",organization="Ops",status="error"} 0
-aap_jobs_total{job_template="deploy",organization="Ops",status="failed"} 3
-aap_jobs_total{job_template="deploy",organization="Ops",status="successful"} 50
 `
 	err := testutil.CollectAndCompare(&wrap{c}, strings.NewReader(expected),
-		"aap_jobs_total", "aap_jobs_running", "aap_jobs_pending",
+		"aap_jobs", "aap_jobs_running", "aap_jobs_pending",
 	)
 	require.NoError(t, err)
 }

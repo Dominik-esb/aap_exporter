@@ -77,24 +77,24 @@ func TestPlatformCollector_OrgCounts(t *testing.T) {
 	require.NoError(t, c.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), mc))
 
 	expected := `
-# HELP aap_job_templates_total Job templates per organization.
-# TYPE aap_job_templates_total gauge
-aap_job_templates_total{organization="Ops"} 5
+# HELP aap_job_templates Job templates per organization.
+# TYPE aap_job_templates gauge
+aap_job_templates{organization="Ops"} 5
 # HELP aap_license_expiry_seconds Seconds until license expiry.
 # TYPE aap_license_expiry_seconds gauge
 aap_license_expiry_seconds 86400
 # HELP aap_license_instances_free Free managed host slots remaining.
 # TYPE aap_license_instances_free gauge
 aap_license_instances_free 6400
-# HELP aap_license_instances_total Total allowed managed hosts.
-# TYPE aap_license_instances_total gauge
-aap_license_instances_total 6500
+# HELP aap_license_instances_limit Maximum managed hosts allowed by license.
+# TYPE aap_license_instances_limit gauge
+aap_license_instances_limit 6500
 `
 	err := testutil.CollectAndCompare(&wrap{c}, strings.NewReader(expected),
-		"aap_job_templates_total",
+		"aap_job_templates",
 		"aap_license_expiry_seconds",
 		"aap_license_instances_free",
-		"aap_license_instances_total",
+		"aap_license_instances_limit",
 	)
 	require.NoError(t, err)
 }
