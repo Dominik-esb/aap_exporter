@@ -60,7 +60,7 @@ func (c *Collector) Collect(ctx context.Context, ch chan<- prometheus.Metric) er
 		}
 		ch <- prometheus.MustNewConstMetric(c.capacity, prometheus.GaugeValue, inst.Capacity, inst.Hostname, inst.NodeType)
 		ch <- prometheus.MustNewConstMetric(c.consumedCapacity, prometheus.GaugeValue, inst.ConsumedCapacity, inst.Hostname, inst.NodeType)
-		ch <- prometheus.MustNewConstMetric(c.cpuCores, prometheus.GaugeValue, inst.CPU, inst.Hostname)
+		ch <- prometheus.MustNewConstMetric(c.cpuCores, prometheus.GaugeValue, float64(inst.CPU), inst.Hostname)
 		ch <- prometheus.MustNewConstMetric(c.memoryBytes, prometheus.GaugeValue, float64(inst.Memory), inst.Hostname)
 		ch <- prometheus.MustNewConstMetric(c.info, prometheus.GaugeValue, 1.0, inst.Hostname, inst.NodeType, inst.Version, enabled)
 	}
