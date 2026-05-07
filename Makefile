@@ -1,4 +1,7 @@
-.PHONY: build test lint clean
+.PHONY: build test lint clean docker-build docker-push
+
+IMAGE ?= aap_exporter
+TAG   ?= latest
 
 build:
 	go build -o bin/aap_exporter ./cmd/aap_exporter/
@@ -11,3 +14,9 @@ lint:
 
 clean:
 	rm -rf bin/
+
+docker-build:
+	docker build -t $(IMAGE):$(TAG) .
+
+docker-push:
+	docker push $(IMAGE):$(TAG)

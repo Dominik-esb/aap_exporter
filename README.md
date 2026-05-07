@@ -118,7 +118,66 @@ Reduce `jobs` collector from ~700 API calls to ~24 by scoping to specific templa
 
 ---
 
-## Building
+## Container
+
+### Docker — quick run
+
+```bash
+docker run --rm \
+  -e AAP_URL="https://your-aap-host/api/controller/v2/" \
+  -e AAP_TOKEN="your-bearer-token" \
+  -p 9269:9269 \
+  ghcr.io/dominik-esb/aap_exporter:latest
+```
+
+Metrics available at `http://localhost:9269/metrics`.
+
+### Docker — token from secret file
+
+Mount a file and use `--aap.token-file` instead of the env var:
+
+```bash
+docker run --rm \
+  -e AAP_URL="https://your-aap-host/api/controller/v2/" \
+  -v /path/to/token.txt:/run/secrets/aap_token:ro \
+  -p 9269:9269 \
+  ghcr.io/dominik-esb/aap_exporter:latest \
+  --aap.token-file=/run/secrets/aap_token
+```
+
+### Docker Compose
+
+Copy `.env.example` to `.env`, fill in your values, then:
+
+```bash
+docker compose up -d
+```
+
+`docker-compose.yml` reads `AAP_URL` and `AAP_TOKEN` from the environment (or `.env`). Uncomment the `command` lines to restrict which templates and orgs are scraped.
+
+### Build the image yourself
+
+```bash
+make docker-build              # docker build -t aap_exporter:latest .
+make docker-build IMAGE=myrepo/aap_exporter TAG=1.0.0
+```
+
+### Prometheus scrape config
+
+```yaml
+scrape_configs:
+  - job_name: aap
+    static_configs:
+      - targets: ["aap-exporter-host:9269"]
+    scrape_interval: 60s
+    scrape_timeout: 35s
+```
+
+> Set `scrape_timeout` slightly above `--scrape.timeout` so Prometheus waits for the full scrape before declaring it stale.
+
+---
+
+## Building from source
 
 ```bash
 make build        # produces bin/aap_exporter
@@ -126,7 +185,7 @@ make test         # go test ./... -race -count=1
 make lint         # go vet ./...
 ```
 
-Requires Go 1.22+.
+Requires Go 1.23+.
 
 ---
 

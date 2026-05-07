@@ -1,0 +1,6 @@
+bin/
+token.txt
+windows_exporter/
+docs/
+*.md
+.git/

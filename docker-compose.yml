@@ -1,0 +1,21 @@
+services:
+  aap_exporter:
+    image: aap_exporter:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "9269:9269"
+    environment:
+      AAP_URL: "${AAP_URL}"          # https://your-aap-host/api/controller/v2/
+      AAP_TOKEN: "${AAP_TOKEN}"      # bearer token; use AAP_TOKEN_FILE for secret mounts
+    command:
+      - --collectors.enabled=jobs,platform,instances
+      - --scrape.timeout=30s
+      # Uncomment to restrict which templates / orgs are scraped:
+      # - --collector.jobs.include-orgs=^(Ops|Platform)$
+      # - --collector.jobs.include-templates=^(deploy|rollback)$
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9269/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
