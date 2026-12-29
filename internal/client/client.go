@@ -20,24 +20,6 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// Client is the interface collectors use to query AAP.
-type Client interface {
-	GetJobTemplates(ctx context.Context) ([]JobTemplate, error)
-	GetJobCount(ctx context.Context, templateID int, status string) (int, error)
-	GetOrganizations(ctx context.Context) ([]Organization, error)
-	GetOrgJobTemplateCount(ctx context.Context, orgID int) (int, error)
-	GetOrgWorkflowTemplateCount(ctx context.Context, orgID int) (int, error)
-	GetOrgProjectCount(ctx context.Context, orgID int) (int, error)
-	GetOrgInventoryCount(ctx context.Context, orgID int) (int, error)
-	GetOrgHostCount(ctx context.Context, orgID int) (int, error)
-	GetOrgScheduleCount(ctx context.Context, orgID int) (int, error)
-	GetRecentJobs(ctx context.Context, since time.Time) ([]Job, error)
-	GetInstances(ctx context.Context) ([]Instance, error)
-	GetRunningJobCount(ctx context.Context) (int, error)
-	GetPendingJobCount(ctx context.Context) (int, error)
-	GetConfig(ctx context.Context) (*AAPConfig, error)
-}
-
 // Observer receives the outcome of every HTTP request, retries included.
 // Implementations must be safe for concurrent use.
 type Observer interface {
@@ -75,7 +57,7 @@ type Config struct {
 	Observer     Observer
 }
 
-// APIClient implements Client against a real AAP instance. It only sends GET
+// APIClient reads the AAP controller API. It only sends GET
 // requests, and only to the host of the base URL.
 type APIClient struct {
 	cfg     Config

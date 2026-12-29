@@ -1,171 +1,101 @@
+// Package platform collects resource counts per organization, the AAP version
+// and the license.
 package platform
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
-	"regexp"
-	"sync"
+
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/Dominik-esb/aap_exporter/internal/client"
-	"github.com/alecthomas/kingpin/v2"
-	"github.com/prometheus/client_golang/prometheus"
+	"github.com/Dominik-esb/aap_exporter/internal/fanout"
+	"github.com/Dominik-esb/aap_exporter/internal/filter"
+	"github.com/Dominik-esb/aap_exporter/internal/snapshot"
 )
 
-const Name = "platform"
+const concurrency = 10
 
-// Config holds filter options for the platform collector.
-type Config struct {
-	IncludeOrgs *regexp.Regexp
-	ExcludeOrgs *regexp.Regexp
+// API is the part of the AAP client this collector uses.
+type API interface {
+	GetOrganizations(ctx context.Context) ([]client.Organization, error)
+	GetConfig(ctx context.Context) (*client.AAPConfig, error)
+	GetOrgJobTemplateCount(ctx context.Context, orgID int) (int, error)
+	GetOrgWorkflowTemplateCount(ctx context.Context, orgID int) (int, error)
+	GetOrgProjectCount(ctx context.Context, orgID int) (int, error)
+	GetOrgInventoryCount(ctx context.Context, orgID int) (int, error)
+	GetOrgHostCount(ctx context.Context, orgID int) (int, error)
+	GetOrgScheduleCount(ctx context.Context, orgID int) (int, error)
 }
 
-func defaultConfig() Config {
-	return Config{
-		IncludeOrgs: regexp.MustCompile(`.+`),
-		ExcludeOrgs: regexp.MustCompile(`^$`),
-	}
-}
+var (
+	info           = snapshot.Desc{Name: "aap.info", Description: "AAP platform information (always 1)."}
+	licenseExpiry  = snapshot.Desc{Name: "aap.license.expiry", Unit: "s", Description: "Time until the license expires."}
+	licenseLimit   = snapshot.Desc{Name: "aap.license.instances.limit", Unit: "{host}", Description: "Managed hosts allowed by the license."}
+	licenseFree    = snapshot.Desc{Name: "aap.license.instances.free", Unit: "{host}", Description: "Managed hosts left in the license."}
+	licenseCurrent = snapshot.Desc{Name: "aap.license.instances.current", Unit: "{host}", Description: "Currently managed hosts."}
 
-// Collector emits per-org resource counts and platform-wide license metrics.
+	jobTemplates      = snapshot.Desc{Name: "aap.job_templates", Unit: "{job_template}", Description: "Job templates per organization."}
+	workflowTemplates = snapshot.Desc{Name: "aap.workflow_job_templates", Unit: "{workflow_job_template}", Description: "Workflow job templates per organization."}
+	projects          = snapshot.Desc{Name: "aap.projects", Unit: "{project}", Description: "Projects per organization."}
+	inventories       = snapshot.Desc{Name: "aap.inventories", Unit: "{inventory}", Description: "Inventories per organization."}
+	hosts             = snapshot.Desc{Name: "aap.hosts", Unit: "{host}", Description: "Hosts per organization."}
+	schedules         = snapshot.Desc{Name: "aap.schedules", Unit: "{schedule}", Description: "Schedules per organization."}
+)
+
+// Collector implements runner.Collector.
 type Collector struct {
-	config Config
-	client client.Client
-	logger *slog.Logger
-
-	jobTemplatesTotal       *prometheus.Desc
-	workflowTemplatesTotal  *prometheus.Desc
-	projectsTotal           *prometheus.Desc
-	inventoriesTotal        *prometheus.Desc
-	hostsTotal              *prometheus.Desc
-	schedulesTotal          *prometheus.Desc
-	info                    *prometheus.Desc
-	licenseExpiry           *prometheus.Desc
-	licenseInstancesTotal   *prometheus.Desc
-	licenseInstancesFree    *prometheus.Desc
-	licenseInstancesCurrent *prometheus.Desc
+	api  API
+	orgs filter.Filter
 }
 
-// New returns a Collector with default config.
-func New() *Collector {
-	return &Collector{config: defaultConfig()}
-}
+// New returns the platform collector. orgs selects organizations by name.
+func New(api API, orgs filter.Filter) *Collector { return &Collector{api, orgs} }
 
-// NewWithConfig returns a Collector with the given config (used in tests).
-func NewWithConfig(cfg Config) *Collector {
-	return &Collector{config: cfg}
-}
+// Name implements runner.Collector.
+func (*Collector) Name() string { return "platform" }
 
-// NewWithFlags registers CLI flags and returns a Collector.
-func NewWithFlags(app *kingpin.Application) *Collector {
-	c := New()
-	var includeOrgs, excludeOrgs string
-
-	app.Flag("collector.platform.include-orgs",
-		"Regexp of organization names to include (default: .+)").
-		Default(".+").StringVar(&includeOrgs)
-	app.Flag("collector.platform.exclude-orgs",
-		"Regexp of organization names to exclude (default: none)").
-		Default("").StringVar(&excludeOrgs)
-
-	app.Action(func(*kingpin.ParseContext) error {
-		var err error
-		c.config.IncludeOrgs, err = regexp.Compile(fmt.Sprintf("^(?:%s)$", includeOrgs))
-		if err != nil {
-			return fmt.Errorf("collector.platform.include-orgs: %w", err)
-		}
-		c.config.ExcludeOrgs, err = regexp.Compile(fmt.Sprintf("^(?:%s)$", excludeOrgs))
-		if err != nil {
-			return fmt.Errorf("collector.platform.exclude-orgs: %w", err)
-		}
-		return nil
-	})
-	return c
-}
-
-func (c *Collector) GetName() string { return Name }
-
-func (c *Collector) Build(logger *slog.Logger, cl client.Client) error {
-	c.logger = logger.With("collector", Name)
-	c.client = cl
-	org := []string{"organization"}
-	c.jobTemplatesTotal = prometheus.NewDesc("aap_job_templates", "Job templates per organization.", org, nil)
-	c.workflowTemplatesTotal = prometheus.NewDesc("aap_workflow_job_templates", "Workflow job templates per organization.", org, nil)
-	c.projectsTotal = prometheus.NewDesc("aap_projects", "Projects per organization.", org, nil)
-	c.inventoriesTotal = prometheus.NewDesc("aap_inventories", "Inventories per organization.", org, nil)
-	c.hostsTotal = prometheus.NewDesc("aap_hosts", "Hosts per organization.", org, nil)
-	c.schedulesTotal = prometheus.NewDesc("aap_schedules", "Schedules per organization.", org, nil)
-	c.info = prometheus.NewDesc("aap_info", "AAP platform info (always 1).", []string{"version", "license_type"}, nil)
-	c.licenseExpiry = prometheus.NewDesc("aap_license_expiry_seconds", "Seconds until license expiry.", nil, nil)
-	c.licenseInstancesTotal = prometheus.NewDesc("aap_license_instances_limit", "Maximum managed hosts allowed by license.", nil, nil)
-	c.licenseInstancesFree = prometheus.NewDesc("aap_license_instances_free", "Free managed host slots remaining.", nil, nil)
-	c.licenseInstancesCurrent = prometheus.NewDesc("aap_license_instances_current", "Currently managed hosts.", nil, nil)
-	return nil
-}
-
-func (c *Collector) include(name string) bool {
-	return c.config.IncludeOrgs.MatchString(name) && !c.config.ExcludeOrgs.MatchString(name)
-}
-
-func (c *Collector) Collect(ctx context.Context, ch chan<- prometheus.Metric) error {
-	orgs, err := c.client.GetOrganizations(ctx)
+// Collect implements runner.Collector.
+func (c *Collector) Collect(ctx context.Context, s *snapshot.Snapshot) error {
+	orgs, err := c.api.GetOrganizations(ctx)
 	if err != nil {
 		return err
 	}
-	cfg, err := c.client.GetConfig(ctx)
+	cfg, err := c.api.GetConfig(ctx)
 	if err != nil {
 		return err
 	}
+	s.Set(info, 1, attribute.String("version", cfg.Version), attribute.String("license_type", cfg.LicenseInfo.LicenseType))
+	s.Set(licenseExpiry, cfg.LicenseInfo.TimeRemaining)
+	s.Set(licenseLimit, float64(cfg.LicenseInfo.InstanceCount))
+	s.Set(licenseFree, float64(cfg.LicenseInfo.FreeInstances))
+	s.Set(licenseCurrent, float64(cfg.LicenseInfo.CurrentInstances))
 
-	ch <- prometheus.MustNewConstMetric(c.info, prometheus.GaugeValue, 1.0, cfg.Version, cfg.LicenseInfo.LicenseType)
-	ch <- prometheus.MustNewConstMetric(c.licenseExpiry, prometheus.GaugeValue, cfg.LicenseInfo.TimeRemaining)
-	ch <- prometheus.MustNewConstMetric(c.licenseInstancesTotal, prometheus.GaugeValue, float64(cfg.LicenseInfo.InstanceCount))
-	ch <- prometheus.MustNewConstMetric(c.licenseInstancesFree, prometheus.GaugeValue, float64(cfg.LicenseInfo.FreeInstances))
-	ch <- prometheus.MustNewConstMetric(c.licenseInstancesCurrent, prometheus.GaugeValue, float64(cfg.LicenseInfo.CurrentInstances))
-
-	var wg sync.WaitGroup
+	counts := []struct {
+		desc  snapshot.Desc
+		fetch func(context.Context, int) (int, error)
+	}{
+		{jobTemplates, c.api.GetOrgJobTemplateCount},
+		{workflowTemplates, c.api.GetOrgWorkflowTemplateCount},
+		{projects, c.api.GetOrgProjectCount},
+		{inventories, c.api.GetOrgInventoryCount},
+		{hosts, c.api.GetOrgHostCount},
+		{schedules, c.api.GetOrgScheduleCount},
+	}
+	var tasks []fanout.Task
 	for _, org := range orgs {
-		if !c.include(org.Name) {
+		if !c.orgs.Match(org.Name) {
 			continue
 		}
-		wg.Add(1)
-		go func(org client.Organization) {
-			defer wg.Done()
-			c.collectOrg(ctx, org, ch)
-		}(org)
+		for _, count := range counts {
+			tasks = append(tasks, func(ctx context.Context) error {
+				n, err := count.fetch(ctx, org.ID)
+				if err != nil {
+					return err
+				}
+				s.Set(count.desc, float64(n), attribute.String("organization", org.Name))
+				return nil
+			})
+		}
 	}
-	wg.Wait()
-	return nil
+	return fanout.Run(ctx, concurrency, tasks)
 }
-
-type orgFetcher struct {
-	desc *prometheus.Desc
-	fn   func(context.Context, int) (int, error)
-}
-
-func (c *Collector) collectOrg(ctx context.Context, org client.Organization, ch chan<- prometheus.Metric) {
-	fetchers := []orgFetcher{
-		{c.jobTemplatesTotal, c.client.GetOrgJobTemplateCount},
-		{c.workflowTemplatesTotal, c.client.GetOrgWorkflowTemplateCount},
-		{c.projectsTotal, c.client.GetOrgProjectCount},
-		{c.inventoriesTotal, c.client.GetOrgInventoryCount},
-		{c.hostsTotal, c.client.GetOrgHostCount},
-		{c.schedulesTotal, c.client.GetOrgScheduleCount},
-	}
-	var wg sync.WaitGroup
-	for _, f := range fetchers {
-		wg.Add(1)
-		go func(f orgFetcher) {
-			defer wg.Done()
-			count, err := f.fn(ctx, org.ID)
-			if err != nil {
-				c.logger.Warn("failed org count", "org", org.Name, "err", err)
-				return
-			}
-			ch <- prometheus.MustNewConstMetric(f.desc, prometheus.GaugeValue, float64(count), org.Name)
-		}(f)
-	}
-	wg.Wait()
-}
-
-func (c *Collector) Close() error { return nil }

@@ -1,150 +1,70 @@
-package platform_test
+package platform
 
 import (
 	"context"
-	"io"
-	"log/slog"
-	"regexp"
-	"strings"
+	"errors"
 	"testing"
-	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/Dominik-esb/aap_exporter/internal/client"
-	"github.com/Dominik-esb/aap_exporter/internal/collector/platform"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
-	dto "github.com/prometheus/client_model/go"
-	"github.com/stretchr/testify/require"
+	"github.com/Dominik-esb/aap_exporter/internal/fanout"
+	"github.com/Dominik-esb/aap_exporter/internal/filter"
+	"github.com/Dominik-esb/aap_exporter/internal/snapshot"
+	"github.com/Dominik-esb/aap_exporter/internal/snapshot/snapshottest"
 )
 
-type mockClient struct {
-	orgs       []client.Organization
-	jtCount    map[int]int
-	wjtCount   map[int]int
-	projCount  map[int]int
-	invCount   map[int]int
-	hostCount  map[int]int
-	schedCount map[int]int
-	cfg        *client.AAPConfig
-}
+type fakeAPI struct{ hostsErr error }
 
-func (m *mockClient) GetOrganizations(_ context.Context) ([]client.Organization, error) {
-	return m.orgs, nil
+func (fakeAPI) GetOrganizations(context.Context) ([]client.Organization, error) {
+	return []client.Organization{{ID: 1, Name: "Ops"}, {ID: 2, Name: "Dev"}}, nil
 }
-func (m *mockClient) GetOrgJobTemplateCount(_ context.Context, id int) (int, error) {
-	return m.jtCount[id], nil
+func (fakeAPI) GetConfig(context.Context) (*client.AAPConfig, error) {
+	cfg := &client.AAPConfig{Version: "4.6.23"}
+	cfg.LicenseInfo.LicenseType = "enterprise"
+	cfg.LicenseInfo.TimeRemaining = 86400
+	cfg.LicenseInfo.InstanceCount = 6500
+	cfg.LicenseInfo.FreeInstances = 6400
+	cfg.LicenseInfo.CurrentInstances = 100
+	return cfg, nil
 }
-func (m *mockClient) GetOrgWorkflowTemplateCount(_ context.Context, id int) (int, error) {
-	return m.wjtCount[id], nil
+func (fakeAPI) GetOrgJobTemplateCount(_ context.Context, id int) (int, error) { return 10 * id, nil }
+func (fakeAPI) GetOrgWorkflowTemplateCount(_ context.Context, id int) (int, error) {
+	return 20 * id, nil
 }
-func (m *mockClient) GetOrgProjectCount(_ context.Context, id int) (int, error) {
-	return m.projCount[id], nil
-}
-func (m *mockClient) GetOrgInventoryCount(_ context.Context, id int) (int, error) {
-	return m.invCount[id], nil
-}
-func (m *mockClient) GetOrgHostCount(_ context.Context, id int) (int, error) {
-	return m.hostCount[id], nil
-}
-func (m *mockClient) GetOrgScheduleCount(_ context.Context, id int) (int, error) {
-	return m.schedCount[id], nil
-}
-func (m *mockClient) GetConfig(_ context.Context) (*client.AAPConfig, error) { return m.cfg, nil }
-func (m *mockClient) GetJobTemplates(_ context.Context) ([]client.JobTemplate, error) {
-	return nil, nil
-}
-func (m *mockClient) GetJobCount(_ context.Context, _ int, _ string) (int, error) { return 0, nil }
-func (m *mockClient) GetRecentJobs(_ context.Context, _ time.Time) ([]client.Job, error) {
-	return nil, nil
-}
-func (m *mockClient) GetInstances(_ context.Context) ([]client.Instance, error) { return nil, nil }
-func (m *mockClient) GetRunningJobCount(_ context.Context) (int, error)         { return 0, nil }
-func (m *mockClient) GetPendingJobCount(_ context.Context) (int, error)         { return 0, nil }
+func (fakeAPI) GetOrgProjectCount(_ context.Context, id int) (int, error)   { return 30 * id, nil }
+func (fakeAPI) GetOrgInventoryCount(_ context.Context, id int) (int, error) { return 40 * id, nil }
+func (f fakeAPI) GetOrgHostCount(_ context.Context, id int) (int, error)    { return 50 * id, f.hostsErr }
+func (fakeAPI) GetOrgScheduleCount(_ context.Context, id int) (int, error)  { return 60 * id, nil }
 
-type wrap struct{ c *platform.Collector }
-
-func (w *wrap) Describe(ch chan<- *prometheus.Desc) {}
-func (w *wrap) Collect(ch chan<- prometheus.Metric) { _ = w.c.Collect(context.Background(), ch) }
-
-func mustRegexp(s string) *regexp.Regexp { return regexp.MustCompile(s) }
-
-func TestPlatformCollector_OrgCounts(t *testing.T) {
-	mc := &mockClient{
-		orgs:       []client.Organization{{ID: 1, Name: "Ops"}},
-		jtCount:    map[int]int{1: 5},
-		wjtCount:   map[int]int{1: 2},
-		projCount:  map[int]int{1: 3},
-		invCount:   map[int]int{1: 4},
-		hostCount:  map[int]int{1: 100},
-		schedCount: map[int]int{1: 7},
-		cfg: &client.AAPConfig{
-			Version: "4.6.23",
-			LicenseInfo: struct {
-				LicenseType      string  `json:"license_type"`
-				TimeRemaining    float64 `json:"time_remaining"`
-				InstanceCount    int     `json:"instance_count"`
-				FreeInstances    int     `json:"free_instances"`
-				CurrentInstances int     `json:"current_instances"`
-			}{
-				LicenseType: "enterprise", TimeRemaining: 86400,
-				InstanceCount: 6500, FreeInstances: 6400, CurrentInstances: 100,
-			},
-		},
-	}
-
-	c := platform.New()
-	require.NoError(t, c.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), mc))
-
-	expected := `
-# HELP aap_job_templates Job templates per organization.
-# TYPE aap_job_templates gauge
-aap_job_templates{organization="Ops"} 5
-# HELP aap_license_expiry_seconds Seconds until license expiry.
-# TYPE aap_license_expiry_seconds gauge
-aap_license_expiry_seconds 86400
-# HELP aap_license_instances_free Free managed host slots remaining.
-# TYPE aap_license_instances_free gauge
-aap_license_instances_free 6400
-# HELP aap_license_instances_limit Maximum managed hosts allowed by license.
-# TYPE aap_license_instances_limit gauge
-aap_license_instances_limit 6500
-`
-	err := testutil.CollectAndCompare(&wrap{c}, strings.NewReader(expected),
-		"aap_job_templates",
-		"aap_license_expiry_seconds",
-		"aap_license_instances_free",
-		"aap_license_instances_limit",
-	)
+func TestCollect_FiltersOrganizations(t *testing.T) {
+	orgs, err := filter.New("", "Dev")
 	require.NoError(t, err)
+	s := snapshot.New()
+	require.NoError(t, New(fakeAPI{}, orgs).Collect(context.Background(), s))
+	assert.Equal(t, map[string]float64{
+		"aap.info{license_type=enterprise,version=4.6.23}": 1,
+		"aap.license.expiry{}":                             86400,
+		"aap.license.instances.limit{}":                    6500,
+		"aap.license.instances.free{}":                     6400,
+		"aap.license.instances.current{}":                  100,
+		"aap.job_templates{organization=Ops}":              10,
+		"aap.workflow_job_templates{organization=Ops}":     20,
+		"aap.projects{organization=Ops}":                   30,
+		"aap.inventories{organization=Ops}":                40,
+		"aap.hosts{organization=Ops}":                      50,
+		"aap.schedules{organization=Ops}":                  60,
+	}, snapshottest.Values(t, s))
 }
 
-func TestPlatformCollector_ExcludeOrg(t *testing.T) {
-	mc := &mockClient{
-		orgs:    []client.Organization{{ID: 1, Name: "Ops"}, {ID: 2, Name: "Dev"}},
-		jtCount: map[int]int{1: 5, 2: 3},
-		cfg:     &client.AAPConfig{},
-	}
-
-	c := platform.NewWithConfig(platform.Config{
-		IncludeOrgs: mustRegexp(`.+`),
-		ExcludeOrgs: mustRegexp(`^(?:Dev)$`),
-	})
-	require.NoError(t, c.Build(slog.New(slog.NewTextHandler(io.Discard, nil)), mc))
-
-	ch := make(chan prometheus.Metric, 100)
-	require.NoError(t, c.Collect(context.Background(), ch))
-	close(ch)
-
-	var orgs []string
-	for m := range ch {
-		var dm dto.Metric
-		require.NoError(t, m.Write(&dm))
-		for _, l := range dm.GetLabel() {
-			if l.GetName() == "organization" {
-				orgs = append(orgs, l.GetValue())
-			}
-		}
-	}
-	require.Contains(t, orgs, "Ops")
-	require.NotContains(t, orgs, "Dev")
+func TestCollect_FailedCountIsMissingNotZero(t *testing.T) {
+	s := snapshot.New()
+	err := New(fakeAPI{hostsErr: errors.New("boom")}, filter.Filter{}).Collect(context.Background(), s)
+	var pe *fanout.PartialError
+	require.ErrorAs(t, err, &pe)
+	assert.Equal(t, 2, pe.Failed)
+	got := snapshottest.Values(t, s)
+	assert.NotContains(t, got, "aap.hosts{organization=Ops}")
+	assert.Contains(t, got, "aap.projects{organization=Ops}")
 }
