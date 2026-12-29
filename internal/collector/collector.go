@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eisenbergd/aap_exporter/internal/client"
+	"github.com/Dominik-esb/aap_exporter/internal/client"
 	"github.com/prometheus/client_golang/prometheus"
 )
 

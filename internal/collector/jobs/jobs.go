@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Dominik-esb/aap_exporter/internal/client"
 	"github.com/alecthomas/kingpin/v2"
-	"github.com/eisenbergd/aap_exporter/internal/client"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -40,9 +40,9 @@ func defaultConfig() Config {
 
 // Collector emits per-template job status counts, running/pending gauges, and a duration histogram.
 type Collector struct {
-	config  Config
-	client  client.Client
-	logger  *slog.Logger
+	config Config
+	client client.Client
+	logger *slog.Logger
 
 	jobsTotal   *prometheus.Desc
 	jobsRunning *prometheus.Desc

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eisenbergd/aap_exporter/internal/client"
+	"github.com/Dominik-esb/aap_exporter/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

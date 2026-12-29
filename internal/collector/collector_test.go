@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eisenbergd/aap_exporter/internal/client"
-	"github.com/eisenbergd/aap_exporter/internal/collector"
+	"github.com/Dominik-esb/aap_exporter/internal/client"
+	"github.com/Dominik-esb/aap_exporter/internal/collector"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,9 +19,9 @@ var discardLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type goodCollector struct{}
 
-func (g *goodCollector) GetName() string { return "good" }
+func (g *goodCollector) GetName() string                             { return "good" }
 func (g *goodCollector) Build(_ *slog.Logger, _ client.Client) error { return nil }
-func (g *goodCollector) Close() error { return nil }
+func (g *goodCollector) Close() error                                { return nil }
 func (g *goodCollector) Collect(_ context.Context, ch chan<- prometheus.Metric) error {
 	ch <- prometheus.MustNewConstMetric(
 		prometheus.NewDesc("test_good_metric", "Test.", nil, nil),
@@ -32,9 +32,9 @@ func (g *goodCollector) Collect(_ context.Context, ch chan<- prometheus.Metric) 
 
 type badCollector struct{}
 
-func (b *badCollector) GetName() string { return "bad" }
+func (b *badCollector) GetName() string                             { return "bad" }
 func (b *badCollector) Build(_ *slog.Logger, _ client.Client) error { return nil }
-func (b *badCollector) Close() error { return nil }
+func (b *badCollector) Close() error                                { return nil }
 func (b *badCollector) Collect(_ context.Context, ch chan<- prometheus.Metric) error {
 	return errors.New("something broke")
 }

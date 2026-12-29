@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eisenbergd/aap_exporter/internal/client"
-	"github.com/eisenbergd/aap_exporter/internal/collector/platform"
-	dto "github.com/prometheus/client_model/go"
+	"github.com/Dominik-esb/aap_exporter/internal/client"
+	"github.com/Dominik-esb/aap_exporter/internal/collector/platform"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/require"
 )
 
@@ -28,22 +28,41 @@ type mockClient struct {
 	cfg        *client.AAPConfig
 }
 
-func (m *mockClient) GetOrganizations(_ context.Context) ([]client.Organization, error) { return m.orgs, nil }
-func (m *mockClient) GetOrgJobTemplateCount(_ context.Context, id int) (int, error) { return m.jtCount[id], nil }
-func (m *mockClient) GetOrgWorkflowTemplateCount(_ context.Context, id int) (int, error) { return m.wjtCount[id], nil }
-func (m *mockClient) GetOrgProjectCount(_ context.Context, id int) (int, error) { return m.projCount[id], nil }
-func (m *mockClient) GetOrgInventoryCount(_ context.Context, id int) (int, error) { return m.invCount[id], nil }
-func (m *mockClient) GetOrgHostCount(_ context.Context, id int) (int, error) { return m.hostCount[id], nil }
-func (m *mockClient) GetOrgScheduleCount(_ context.Context, id int) (int, error) { return m.schedCount[id], nil }
+func (m *mockClient) GetOrganizations(_ context.Context) ([]client.Organization, error) {
+	return m.orgs, nil
+}
+func (m *mockClient) GetOrgJobTemplateCount(_ context.Context, id int) (int, error) {
+	return m.jtCount[id], nil
+}
+func (m *mockClient) GetOrgWorkflowTemplateCount(_ context.Context, id int) (int, error) {
+	return m.wjtCount[id], nil
+}
+func (m *mockClient) GetOrgProjectCount(_ context.Context, id int) (int, error) {
+	return m.projCount[id], nil
+}
+func (m *mockClient) GetOrgInventoryCount(_ context.Context, id int) (int, error) {
+	return m.invCount[id], nil
+}
+func (m *mockClient) GetOrgHostCount(_ context.Context, id int) (int, error) {
+	return m.hostCount[id], nil
+}
+func (m *mockClient) GetOrgScheduleCount(_ context.Context, id int) (int, error) {
+	return m.schedCount[id], nil
+}
 func (m *mockClient) GetConfig(_ context.Context) (*client.AAPConfig, error) { return m.cfg, nil }
-func (m *mockClient) GetJobTemplates(_ context.Context) ([]client.JobTemplate, error) { return nil, nil }
+func (m *mockClient) GetJobTemplates(_ context.Context) ([]client.JobTemplate, error) {
+	return nil, nil
+}
 func (m *mockClient) GetJobCount(_ context.Context, _ int, _ string) (int, error) { return 0, nil }
-func (m *mockClient) GetRecentJobs(_ context.Context, _ time.Time) ([]client.Job, error) { return nil, nil }
+func (m *mockClient) GetRecentJobs(_ context.Context, _ time.Time) ([]client.Job, error) {
+	return nil, nil
+}
 func (m *mockClient) GetInstances(_ context.Context) ([]client.Instance, error) { return nil, nil }
-func (m *mockClient) GetRunningJobCount(_ context.Context) (int, error) { return 0, nil }
-func (m *mockClient) GetPendingJobCount(_ context.Context) (int, error) { return 0, nil }
+func (m *mockClient) GetRunningJobCount(_ context.Context) (int, error)         { return 0, nil }
+func (m *mockClient) GetPendingJobCount(_ context.Context) (int, error)         { return 0, nil }
 
 type wrap struct{ c *platform.Collector }
+
 func (w *wrap) Describe(ch chan<- *prometheus.Desc) {}
 func (w *wrap) Collect(ch chan<- prometheus.Metric) { _ = w.c.Collect(context.Background(), ch) }
 

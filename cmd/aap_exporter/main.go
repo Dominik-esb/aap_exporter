@@ -6,12 +6,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Dominik-esb/aap_exporter/internal/client"
+	"github.com/Dominik-esb/aap_exporter/internal/collector"
+	"github.com/Dominik-esb/aap_exporter/internal/collector/instances"
+	"github.com/Dominik-esb/aap_exporter/internal/collector/jobs"
+	"github.com/Dominik-esb/aap_exporter/internal/collector/platform"
 	"github.com/alecthomas/kingpin/v2"
-	"github.com/eisenbergd/aap_exporter/internal/client"
-	"github.com/eisenbergd/aap_exporter/internal/collector"
-	"github.com/eisenbergd/aap_exporter/internal/collector/instances"
-	"github.com/eisenbergd/aap_exporter/internal/collector/jobs"
-	"github.com/eisenbergd/aap_exporter/internal/collector/platform"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )

@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"sync"
 
+	"github.com/Dominik-esb/aap_exporter/internal/client"
 	"github.com/alecthomas/kingpin/v2"
-	"github.com/eisenbergd/aap_exporter/internal/client"
 	"github.com/prometheus/client_golang/prometheus"
 )
 

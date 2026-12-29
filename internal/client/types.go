@@ -31,8 +31,8 @@ func (f *FlexFloat64) UnmarshalJSON(b []byte) error {
 
 // JobTemplate is an AAP job template record.
 type JobTemplate struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID            int    `json:"id"`
+	Name          string `json:"name"`
 	SummaryFields struct {
 		Organization struct {
 			ID   int    `json:"id"`
@@ -49,8 +49,8 @@ type Organization struct {
 
 // Job is a completed AAP job record.
 type Job struct {
-	ID      int     `json:"id"`
-	Elapsed float64 `json:"elapsed"`
+	ID            int     `json:"id"`
+	Elapsed       float64 `json:"elapsed"`
 	SummaryFields struct {
 		Organization struct {
 			Name string `json:"name"`
@@ -63,14 +63,14 @@ type Job struct {
 
 // Instance is an AAP execution or control node.
 type Instance struct {
-	Hostname         string  `json:"hostname"`
-	NodeType         string  `json:"node_type"`
-	Version          string  `json:"version"`
-	Enabled          bool    `json:"enabled"`
-	Capacity         float64 `json:"capacity"`
-	ConsumedCapacity float64 `json:"consumed_capacity"`
+	Hostname         string      `json:"hostname"`
+	NodeType         string      `json:"node_type"`
+	Version          string      `json:"version"`
+	Enabled          bool        `json:"enabled"`
+	Capacity         float64     `json:"capacity"`
+	ConsumedCapacity float64     `json:"consumed_capacity"`
 	CPU              FlexFloat64 `json:"cpu"`
-	Memory           int64   `json:"memory"`
+	Memory           int64       `json:"memory"`
 }
 
 // AAPConfig holds platform config returned by /config/.

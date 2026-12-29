@@ -1,4 +1,4 @@
-module github.com/eisenbergd/aap_exporter
+module github.com/Dominik-esb/aap_exporter
 
 go 1.23.0
 
