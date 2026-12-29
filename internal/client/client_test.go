@@ -30,7 +30,7 @@ func TestGetJobCount(t *testing.T) {
 		assert.Equal(t, "successful", r.URL.Query().Get("status"))
 		assert.Equal(t, "42", r.URL.Query().Get("job_template"))
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"count": 17, "next": nil, "results": []any{}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"count": 17, "next": nil, "results": []any{}})
 	})
 	count, err := c.GetJobCount(context.Background(), 42, "successful")
 	require.NoError(t, err)
@@ -43,13 +43,13 @@ func TestGetJobTemplates_Pagination(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		page++
 		if page == 1 {
-			json.NewEncoder(w).Encode(map[string]any{
+			_ = json.NewEncoder(w).Encode(map[string]any{
 				"count":   2,
 				"next":    "/api/controller/v2/job_templates/?page=2&page_size=200",
 				"results": []map[string]any{{"id": 1, "name": "template-one"}},
 			})
 		} else {
-			json.NewEncoder(w).Encode(map[string]any{
+			_ = json.NewEncoder(w).Encode(map[string]any{
 				"count":   2,
 				"next":    nil,
 				"results": []map[string]any{{"id": 2, "name": "template-two"}},
@@ -76,7 +76,7 @@ func TestGetRecentJobs_DateFilter(t *testing.T) {
 		assert.Equal(t, "/api/controller/v2/jobs/", r.URL.Path)
 		assert.NotEmpty(t, r.URL.Query().Get("finished__gt"))
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"count":   1,
 			"next":    nil,
 			"results": []map[string]any{{"id": 1, "elapsed": 45.5}},

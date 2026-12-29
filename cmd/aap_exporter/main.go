@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -50,7 +52,8 @@ func export(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	log.Info("starting", "version", version, "cluster", cfg.OTLP.Cluster, "collectors", cfg.Collectors, "otlp_protocol", cfg.OTLP.Protocol)
+	log.Info("starting", "version", version, "cluster", cfg.OTLP.Cluster,
+		"collectors", slices.Sorted(maps.Keys(cfg.Collectors)), "otlp_protocol", cfg.OTLP.Protocol)
 	return a.Serve(ctx)
 }
 

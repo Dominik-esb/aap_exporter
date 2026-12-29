@@ -1,21 +1,52 @@
+# Try it with synthetic data (Grafana at http://localhost:3000):
+#   docker compose --profile mock up -d --build
+#
+# Against a real AAP, pushing to your own OTLP endpoint:
+#   cp .env.example .env   # and edit it
+#   docker compose --profile real up -d --build
+name: aap_exporter
+
+x-exporter: &exporter
+  image: aap_exporter:local
+  build: .
+  restart: unless-stopped
+
 services:
   aap_exporter:
-    image: aap_exporter:latest
-    build: .
-    restart: unless-stopped
+    <<: *exporter
+    profiles: [real]
+    env_file: [{path: .env, required: false}]
+    ports: ["127.0.0.1:${HEALTH_PORT:-9269}:9269"]
+    # Uncomment to restrict which templates / orgs are collected:
+    # command:
+    #   - --collector.jobs.include-orgs=Ops|Platform
+    #   - --collector.jobs.include-templates=deploy|rollback
+
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    profiles: [mock]
     ports:
-      - "9269:9269"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  mock-aap:
+    <<: *exporter
+    profiles: [mock]
+    command: [mock]
+
+  aap_exporter-mock:
+    <<: *exporter
+    profiles: [mock]
+    depends_on: [mock-aap, lgtm]
+    ports: ["127.0.0.1:${HEALTH_PORT:-9269}:9269"]
     environment:
-      AAP_URL: "${AAP_URL}"          # https://your-aap-host/api/controller/v2/
-      AAP_TOKEN: "${AAP_TOKEN}"      # bearer token; use AAP_TOKEN_FILE for secret mounts
+      AAP_URL: http://mock-aap:8080/api/controller/v2/
+      AAP_TOKEN: mock-token
+      AAP_CLUSTER: mock
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "10000" # ms
     command:
-      - --collectors.enabled=jobs,platform,instances
-      - --scrape.timeout=30s
-      # Uncomment to restrict which templates / orgs are scraped:
-      # - --collector.jobs.include-orgs=^(Ops|Platform)$
-      # - --collector.jobs.include-templates=^(deploy|rollback)$
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9269/ || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
+      - --collector.jobs.interval=30s
+      - --collector.queue.interval=10s
+      - --collector.instances.interval=10s
+      - --collector.platform.interval=30s

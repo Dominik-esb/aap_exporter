@@ -135,12 +135,12 @@ func (r *Runner) runOnce(parent context.Context, j Job) {
 	switch {
 	case errors.As(err, &partial):
 		result = "partial"
-		log.Warn("collector run incomplete", "duration", d, "points", s.Points(), "err", err)
+		log.Warn("collector run incomplete", "duration", d.String(), "points", s.Points(), "err", err)
 	case err != nil:
 		result = "error"
-		log.Error("collector run failed", "duration", d, "err", err)
+		log.Error("collector run failed", "duration", d.String(), "err", err)
 	default:
-		log.Info("collector run finished", "duration", d, "points", s.Points())
+		log.Info("collector run finished", "duration", d.String(), "points", s.Points())
 	}
 
 	attrs := []attribute.KeyValue{attribute.String("collector", j.Name()), attribute.String("result", result)}
