@@ -17,7 +17,7 @@ func newTestClient(t *testing.T, handler http.HandlerFunc) (*httptest.Server, *c
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	c, err := client.New(srv.URL+"/api/controller/v2/", "testtoken", false)
+	c, err := client.New(client.Config{BaseURL: srv.URL + "/api/controller/v2/", Token: "testtoken"})
 	require.NoError(t, err)
 	return srv, c
 }

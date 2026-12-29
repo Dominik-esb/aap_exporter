@@ -32,6 +32,21 @@ func main() {
 	aapSkipTLS := app.Flag("aap.tls-skip-verify",
 		"Skip TLS certificate verification.").
 		Default("false").Bool()
+	aapCAFile := app.Flag("aap.ca-file",
+		"PEM CA bundle to verify the AAP certificate.").
+		Envar("AAP_CA_FILE").String()
+	rateLimit := app.Flag("client.rate-limit",
+		"AAP API requests per second, shared by all collectors (0 = no limit).").
+		Default("20").Float64()
+	burst := app.Flag("client.burst",
+		"Burst of the AAP API rate limiter.").
+		Default("20").Int()
+	requestTimeout := app.Flag("client.timeout",
+		"Timeout of a single AAP API request.").
+		Default("30s").Duration()
+	maxRetries := app.Flag("client.max-retries",
+		"Retries for HTTP 429, 5xx and network errors (0 = no retries).").
+		Default("3").Int()
 	listenAddr := app.Flag("web.listen-address",
 		"Address to listen on for metrics.").
 		Default(":9269").String()
@@ -57,7 +72,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	cl, err := client.New(*aapURL, token, *aapSkipTLS)
+	cl, err := client.New(client.Config{
+		BaseURL: *aapURL, Token: token, InsecureSkipVerify: *aapSkipTLS, CAFile: *aapCAFile,
+		RateLimit: *rateLimit, Burst: *burst, RequestTimeout: *requestTimeout, MaxRetries: *maxRetries,
+	})
 	if err != nil {
 		slog.Error("failed to create AAP client", "err", err)
 		os.Exit(1)
