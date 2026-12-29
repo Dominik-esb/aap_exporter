@@ -152,14 +152,20 @@ func (c *Collector) collectOrg(ctx context.Context, org client.Organization, ch 
 		{c.hostsTotal, c.client.GetOrgHostCount},
 		{c.schedulesTotal, c.client.GetOrgScheduleCount},
 	}
+	var wg sync.WaitGroup
 	for _, f := range fetchers {
-		count, err := f.fn(ctx, org.ID)
-		if err != nil {
-			c.logger.Warn("failed org count", "org", org.Name, "err", err)
-			continue
-		}
-		ch <- prometheus.MustNewConstMetric(f.desc, prometheus.GaugeValue, float64(count), org.Name)
+		wg.Add(1)
+		go func(f orgFetcher) {
+			defer wg.Done()
+			count, err := f.fn(ctx, org.ID)
+			if err != nil {
+				c.logger.Warn("failed org count", "org", org.Name, "err", err)
+				return
+			}
+			ch <- prometheus.MustNewConstMetric(f.desc, prometheus.GaugeValue, float64(count), org.Name)
+		}(f)
 	}
+	wg.Wait()
 }
 
 func (c *Collector) Close() error { return nil }
