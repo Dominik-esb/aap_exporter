@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Dominik-esb/aap_exporter/internal/client"
 	"github.com/alecthomas/kingpin/v2"
-	"github.com/eisenbergd/aap_exporter/internal/client"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -33,16 +33,16 @@ func defaultConfig() Config {
 		ExcludeTemplates: regexp.MustCompile(`^$`),
 		IncludeOrgs:      regexp.MustCompile(`.+`),
 		ExcludeOrgs:      regexp.MustCompile(`^$`),
-		Concurrency:      10,
+		Concurrency:      20,
 		DurationLookback: 24 * time.Hour,
 	}
 }
 
 // Collector emits per-template job status counts, running/pending gauges, and a duration histogram.
 type Collector struct {
-	config  Config
-	client  client.Client
-	logger  *slog.Logger
+	config Config
+	client client.Client
+	logger *slog.Logger
 
 	jobsTotal   *prometheus.Desc
 	jobsRunning *prometheus.Desc
@@ -78,8 +78,8 @@ func NewWithFlags(app *kingpin.Application) *Collector {
 		"Regexp of organization names to exclude (default: none)").
 		Default("").StringVar(&excludeOrgs)
 	app.Flag("collector.jobs.concurrency",
-		"Number of parallel API calls for template fan-out (default: 10)").
-		Default("10").IntVar(&c.config.Concurrency)
+		"Maximum concurrent API calls across all template fan-out goroutines (default: 20)").
+		Default("20").IntVar(&c.config.Concurrency)
 	app.Flag("collector.jobs.duration-lookback",
 		"Lookback window for job duration histogram (default: 24h)").
 		Default("24h").DurationVar(&c.config.DurationLookback)
@@ -158,7 +158,8 @@ func (c *Collector) Collect(ctx context.Context, ch chan<- prometheus.Metric) er
 		c.emitDurationHistogram(recentJobs, ch)
 	}
 
-	// Fan-out per-template count queries.
+	// Fan-out: one goroutine per template, each status call runs concurrently.
+	// The semaphore limits total in-flight API calls across all templates.
 	sem := make(chan struct{}, c.config.Concurrency)
 	var wg sync.WaitGroup
 
@@ -171,22 +172,27 @@ func (c *Collector) Collect(ctx context.Context, ch chan<- prometheus.Metric) er
 		wg.Add(1)
 		go func(tmpl client.JobTemplate) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
 			orgName := tmpl.SummaryFields.Organization.Name
 			if orgName == "" {
 				orgName = "unknown"
 			}
+			var statusWg sync.WaitGroup
 			for _, status := range statuses {
-				count, err := c.client.GetJobCount(ctx, tmpl.ID, status)
-				if err != nil {
-					c.logger.Warn("failed to get job count", "template", tmpl.Name, "status", status, "err", err)
-					continue
-				}
-				ch <- prometheus.MustNewConstMetric(c.jobsTotal, prometheus.GaugeValue,
-					float64(count), orgName, tmpl.Name, status)
+				statusWg.Add(1)
+				go func(status string) {
+					defer statusWg.Done()
+					sem <- struct{}{}
+					defer func() { <-sem }()
+					count, err := c.client.GetJobCount(ctx, tmpl.ID, status)
+					if err != nil {
+						c.logger.Warn("failed to get job count", "template", tmpl.Name, "status", status, "err", err)
+						return
+					}
+					ch <- prometheus.MustNewConstMetric(c.jobsTotal, prometheus.GaugeValue,
+						float64(count), orgName, tmpl.Name, status)
+				}(status)
 			}
+			statusWg.Wait()
 		}(tmpl)
 	}
 	wg.Wait()

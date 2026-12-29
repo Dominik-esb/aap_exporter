@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eisenbergd/aap_exporter/internal/client"
-	"github.com/eisenbergd/aap_exporter/internal/collector/instances"
+	"github.com/Dominik-esb/aap_exporter/internal/client"
+	"github.com/Dominik-esb/aap_exporter/internal/collector/instances"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/require"
@@ -19,21 +19,32 @@ import (
 type noopClient struct{ insts []client.Instance }
 
 func (n *noopClient) GetInstances(_ context.Context) ([]client.Instance, error) { return n.insts, nil }
-func (n *noopClient) GetJobTemplates(_ context.Context) ([]client.JobTemplate, error) { return nil, nil }
+func (n *noopClient) GetJobTemplates(_ context.Context) ([]client.JobTemplate, error) {
+	return nil, nil
+}
 func (n *noopClient) GetJobCount(_ context.Context, _ int, _ string) (int, error) { return 0, nil }
-func (n *noopClient) GetOrganizations(_ context.Context) ([]client.Organization, error) { return nil, nil }
+func (n *noopClient) GetOrganizations(_ context.Context) ([]client.Organization, error) {
+	return nil, nil
+}
 func (n *noopClient) GetOrgJobTemplateCount(_ context.Context, _ int) (int, error) { return 0, nil }
-func (n *noopClient) GetOrgWorkflowTemplateCount(_ context.Context, _ int) (int, error) { return 0, nil }
-func (n *noopClient) GetOrgProjectCount(_ context.Context, _ int) (int, error) { return 0, nil }
+func (n *noopClient) GetOrgWorkflowTemplateCount(_ context.Context, _ int) (int, error) {
+	return 0, nil
+}
+func (n *noopClient) GetOrgProjectCount(_ context.Context, _ int) (int, error)   { return 0, nil }
 func (n *noopClient) GetOrgInventoryCount(_ context.Context, _ int) (int, error) { return 0, nil }
-func (n *noopClient) GetOrgHostCount(_ context.Context, _ int) (int, error) { return 0, nil }
-func (n *noopClient) GetOrgScheduleCount(_ context.Context, _ int) (int, error) { return 0, nil }
-func (n *noopClient) GetRecentJobs(_ context.Context, _ time.Time) ([]client.Job, error) { return nil, nil }
+func (n *noopClient) GetOrgHostCount(_ context.Context, _ int) (int, error)      { return 0, nil }
+func (n *noopClient) GetOrgScheduleCount(_ context.Context, _ int) (int, error)  { return 0, nil }
+func (n *noopClient) GetRecentJobs(_ context.Context, _ time.Time) ([]client.Job, error) {
+	return nil, nil
+}
 func (n *noopClient) GetRunningJobCount(_ context.Context) (int, error) { return 0, nil }
 func (n *noopClient) GetPendingJobCount(_ context.Context) (int, error) { return 0, nil }
-func (n *noopClient) GetConfig(_ context.Context) (*client.AAPConfig, error) { return &client.AAPConfig{}, nil }
+func (n *noopClient) GetConfig(_ context.Context) (*client.AAPConfig, error) {
+	return &client.AAPConfig{}, nil
+}
 
 type wrap struct{ c *instances.Collector }
+
 func (w *wrap) Describe(ch chan<- *prometheus.Desc) {}
 func (w *wrap) Collect(ch chan<- prometheus.Metric) { _ = w.c.Collect(context.Background(), ch) }
 

@@ -97,7 +97,7 @@ Metrics available at `http://localhost:9269/metrics`.
 | `--collector.jobs.exclude-templates` | — | Regexp of template names to exclude |
 | `--collector.jobs.include-orgs` | `.+` | Regexp of org names to include |
 | `--collector.jobs.exclude-orgs` | — | Regexp of org names to exclude |
-| `--collector.jobs.concurrency` | `10` | Parallel API calls for template fan-out |
+| `--collector.jobs.concurrency` | `20` | Max concurrent API calls across all template goroutines |
 | `--collector.jobs.duration-lookback` | `24h` | Lookback window for duration histogram |
 
 ### `platform` collector flags
