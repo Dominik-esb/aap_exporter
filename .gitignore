@@ -2,3 +2,4 @@ bin/
 token.txt
 windows_exporter/
 .env
+.DS_Store
