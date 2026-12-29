@@ -1,70 +1,51 @@
+// Package instances collects capacity, CPU, memory and info of the AAP nodes.
 package instances
 
 import (
 	"context"
-	"log/slog"
+
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/Dominik-esb/aap_exporter/internal/client"
-	"github.com/alecthomas/kingpin/v2"
-	"github.com/prometheus/client_golang/prometheus"
+	"github.com/Dominik-esb/aap_exporter/internal/snapshot"
 )
 
-const Name = "instances"
-
-// Collector emits capacity, CPU, memory, and info for each AAP node.
-type Collector struct {
-	client client.Client
-	logger *slog.Logger
-
-	capacity         *prometheus.Desc
-	consumedCapacity *prometheus.Desc
-	cpuCores         *prometheus.Desc
-	memoryBytes      *prometheus.Desc
-	info             *prometheus.Desc
+// API is the part of the AAP client this collector uses.
+type API interface {
+	GetInstances(ctx context.Context) ([]client.Instance, error)
 }
 
-// New returns a Collector with defaults. Use NewWithFlags for CLI integration.
-func New() *Collector { return &Collector{} }
+var (
+	capacity         = snapshot.Desc{Name: "aap.instance.capacity", Unit: "{fork}", Description: "Capacity of the node."}
+	consumedCapacity = snapshot.Desc{Name: "aap.instance.consumed_capacity", Unit: "{fork}", Description: "Consumed capacity of the node."}
+	cpuCores         = snapshot.Desc{Name: "aap.instance.cpu.cores", Unit: "{core}", Description: "CPU cores of the node."}
+	memory           = snapshot.Desc{Name: "aap.instance.memory", Unit: "By", Description: "Memory of the node."}
+	info             = snapshot.Desc{Name: "aap.instance.info", Description: "Node information (always 1)."}
+)
 
-// NewWithFlags registers no flags (instances has no filter options) but keeps the pattern consistent.
-func NewWithFlags(_ *kingpin.Application) *Collector { return New() }
+// Collector implements runner.Collector.
+type Collector struct{ api API }
 
-func (c *Collector) GetName() string { return Name }
+// New returns the instances collector.
+func New(api API) *Collector { return &Collector{api} }
 
-func (c *Collector) Build(logger *slog.Logger, cl client.Client) error {
-	c.logger = logger.With("collector", Name)
-	c.client = cl
+// Name implements runner.Collector.
+func (*Collector) Name() string { return "instances" }
 
-	c.capacity = prometheus.NewDesc("aap_instance_capacity", "Capacity of the AAP node.",
-		[]string{"hostname", "node_type"}, nil)
-	c.consumedCapacity = prometheus.NewDesc("aap_instance_consumed_capacity", "Consumed capacity of the AAP node.",
-		[]string{"hostname", "node_type"}, nil)
-	c.cpuCores = prometheus.NewDesc("aap_instance_cpu_cores", "CPU cores on the AAP node.",
-		[]string{"hostname"}, nil)
-	c.memoryBytes = prometheus.NewDesc("aap_instance_memory_bytes", "Memory bytes on the AAP node.",
-		[]string{"hostname"}, nil)
-	c.info = prometheus.NewDesc("aap_instance_info", "AAP node info (always 1).",
-		[]string{"hostname", "node_type", "version", "enabled"}, nil)
-	return nil
-}
-
-func (c *Collector) Collect(ctx context.Context, ch chan<- prometheus.Metric) error {
-	insts, err := c.client.GetInstances(ctx)
+// Collect implements runner.Collector.
+func (c *Collector) Collect(ctx context.Context, s *snapshot.Snapshot) error {
+	insts, err := c.api.GetInstances(ctx)
 	if err != nil {
 		return err
 	}
 	for _, inst := range insts {
-		enabled := "false"
-		if inst.Enabled {
-			enabled = "true"
-		}
-		ch <- prometheus.MustNewConstMetric(c.capacity, prometheus.GaugeValue, inst.Capacity, inst.Hostname, inst.NodeType)
-		ch <- prometheus.MustNewConstMetric(c.consumedCapacity, prometheus.GaugeValue, inst.ConsumedCapacity, inst.Hostname, inst.NodeType)
-		ch <- prometheus.MustNewConstMetric(c.cpuCores, prometheus.GaugeValue, float64(inst.CPU), inst.Hostname)
-		ch <- prometheus.MustNewConstMetric(c.memoryBytes, prometheus.GaugeValue, float64(inst.Memory), inst.Hostname)
-		ch <- prometheus.MustNewConstMetric(c.info, prometheus.GaugeValue, 1.0, inst.Hostname, inst.NodeType, inst.Version, enabled)
+		host := attribute.String("hostname", inst.Hostname)
+		kind := attribute.String("node_type", inst.NodeType)
+		s.Set(capacity, inst.Capacity, host, kind)
+		s.Set(consumedCapacity, inst.ConsumedCapacity, host, kind)
+		s.Set(cpuCores, float64(inst.CPU), host)
+		s.Set(memory, float64(inst.Memory), host)
+		s.Set(info, 1, host, kind, attribute.String("version", inst.Version), attribute.Bool("enabled", inst.Enabled))
 	}
 	return nil
 }
-
-func (c *Collector) Close() error { return nil }
